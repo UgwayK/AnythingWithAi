@@ -3,5 +3,15 @@ name = "01-jev-model"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "pydantic>=2.14.4",
     "typesafe-sdk>=0.7.5",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
