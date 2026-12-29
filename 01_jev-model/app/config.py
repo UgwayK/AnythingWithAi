@@ -5,10 +5,11 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent  # 01_jev-model/
 
 JEV_MODEL = "jev-latest"                            # API 키는 환경 변수 TYPESAFE_API_KEY에서 읽음
-DEFAULT_INPUT_PATH = BASE_DIR / "data" / "reviews.csv"
-OUTPUT_PATH = BASE_DIR / "output" / "results.csv"
 
-# 판단 기준값 (바꿔 가며 실험해 보세요)
+# ── 서비스 1: 리뷰-별점 일치도 ──────────────────────────────────────────
+REVIEW_INPUT_PATH = BASE_DIR / "data" / "reviews.csv"
+REVIEW_OUTPUT_PATH = BASE_DIR / "output" / "review_results.csv"
+
 MISMATCH_GAP = 2.0           # |실제 별점 - 글 기준 별점|이 이 값 이상이면 불일치
 SATISFIED_THRESHOLD = 0.7    # is_satisfied가 이 값 이상이면 '만족'으로 봄
 HIGH_STAR_THRESHOLD = 4      # 실제 별점이 이 값 이상이면 '높은 별점'으로 봄 (조건 B)

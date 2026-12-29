@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from app.schemas import CheckResult, Review
-from app.services.questions import MISMATCH_REASON_LABELS_KO
+from app.questions.review import MISMATCH_REASON_LABELS_KO
 
 
 def load_reviews(path: str | Path) -> list[Review]:

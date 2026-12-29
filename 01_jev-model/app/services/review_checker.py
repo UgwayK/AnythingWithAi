@@ -25,7 +25,7 @@ response.usage.input_tokens, response.usage.output_tokens
 from typesafe_sdk import TypeSafeClient
 
 from app.schemas import CheckResult, Review
-from app.services.questions import REVIEW_CHECKER_QUESTIONS, MISMATCH_REASON_QUESTIONS
+from app.questions.review import REVIEW_CHECKER_QUESTIONS, MISMATCH_REASON_QUESTIONS
 from app.config import HIGH_STAR_THRESHOLD, MISMATCH_GAP, SATISFIED_THRESHOLD
 from app.utils import round_half_up
 

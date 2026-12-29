@@ -51,9 +51,14 @@ REVIEW_CHECKER_QUESTIONS = {
             "5 stars: very satisfied",       # 5점 (가장 높음)
         ],
     ),
-    # Noul: "작성자가 이 장소에 만족한다"가 참일 확률
+    # Noul: "작성자가 리뷰 대상(장소·상품·음식·서비스 등)을 전반적으로 긍정적으로 평가한다"가 참일 확률
+    #   대상을 '장소'로 한정하지 않아서 쇼핑몰·음식점 리뷰에도 그대로 쓸 수 있음
+    #   '전반적으로': 장단점이 섞인 리뷰에서 일부 칭찬에 끌려가지 않도록
     "is_satisfied": Noul(
-        instructions="The reviewer is satisfied with this place.",
+        instructions=(
+            "Overall, the reviewer evaluates what they reviewed positively, "
+            "whether it is a place, product, food, or service."
+        ),
     ),
 }
 
@@ -113,7 +118,7 @@ REVIEW_CHECKER_QUESTIONS_KO = {
         ],
     ),
     "is_satisfied": Noul(
-        instructions="작성자는 이 장소에 만족한다.",
+        instructions="작성자는 리뷰 대상(장소, 상품, 음식, 서비스 등)을 전반적으로 긍정적으로 평가한다.",
     ),
 }
 

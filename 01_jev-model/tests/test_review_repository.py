@@ -9,7 +9,7 @@ from app.schemas import CheckResult
 
 
 def test_load_sample_reviews():
-    reviews = load_reviews(config.DEFAULT_INPUT_PATH)
+    reviews = load_reviews(config.REVIEW_INPUT_PATH)
     assert len(reviews) >= 1
     assert all(1 <= r.stars <= 5 for r in reviews)
 
