@@ -1,48 +1,70 @@
-# 01. Jev — 판단 모델로 리뷰-별점 일치도 확인하기
+# 01. Jev 모델 탐구하기
 
-[TypeSafe](https://docs.typesafe.ai/introduction)의 Jev는 글을 생성하지 않고 **판단만 하는 모델**(System One)입니다. 판단할 대상(state)과 타입이 정해진 질문을 보내면, 파싱할 필요 없이 타입이 있는 값과 확률을 돌려줍니다.
+[TypeSafe](https://docs.typesafe.ai/introduction)의 Jev는 글을 생성하지 않고 **판단만 하는 모델**(System One)입니다. 판단할 대상(state)과 타입이 정해진 질문을 보내면, 파싱할 필요 없이 타입이 있는 값과 확률을 돌려줘서 바로 코드에 쓸 수 있습니다 :)
 
-## 배운 것
+## ✅ 개념 확인
 
-### 질문 타입 고르기
-| 타입 | 묻는 것 | 돌려주는 값 | 이럴 때 |
+### Jev는 어떤 모델인가
+- LLM처럼 글을 이어서 생성하지 않고, 정해진 질문에 **값과 확률**로 답합니다. 그래서 답을 파싱하지 않고 바로 `if` 문에 쓸 수 있습니다.
+- 시스템 프롬프트가 없습니다. 질문마다 지시문과 답의 형태를 함께 담아 보내는 **설문지**에 가깝습니다.
+- 멀티턴이 없습니다. 매 호출이 독립이라 여러 단계가 필요하면 코드가 호출을 이어 붙이고, 대화를 판단하려면 대화 기록을 state에 통째로 넣습니다.
+- 판단은 Jev가 하고, 기준값과 비교해서 결정하는 일은 코드가 맡습니다.
+
+### 질문 타입 세 가지
+
+| 타입 | 이럴 때 | 돌려주는 값 | `criteria`의 역할 |
 |---|---|---|---|
-| Choice | 선택지 중 하나 | `choice`, `probabilities`, `confidence` | 답이 정확히 하나일 때 |
-| Score | 순서가 있는 단계 | `score`(실수), `probabilities`, `legend`, `confidence` | 정도를 매길 때 |
-| Noul | 이 문장이 참인가 | `noul`(0~1) | 예/아니오일 때 |
+| Choice | 답이 정확히 하나일 때 | `choice`, `probabilities`, `confidence` | 고를 선택지 목록 |
+| Score | 정도를 매길 때 | `score`(실수), `probabilities`, `legend`, `confidence` | 순서가 있는 단계 목록 |
+| Noul | 예/아니오일 때 | `noul`(0~1) | 예/아니오의 경계 설명 (선택) |
 
-- 답이 여러 개일 수 있으면(예: 리뷰가 다루는 주제들) Choice 하나 대신 **항목마다 Noul**을 씁니다. Choice의 확률은 합이 1이라 "각각 해당하는가"를 알려 주지 않습니다.
-- `questions.py`는 시스템 프롬프트가 아닙니다. 질문마다 지시문과 답의 형태를 함께 가진 **설문지**에 가깝습니다.
+**Choice**
+- 맞는 선택지가 없어도 무조건 하나를 고릅니다. 그래서 `unclear`(알 수 없음) 같은 선택지를 함께 둡니다.
+- 답이 여러 개일 수 있으면 Choice 대신 **항목마다 Noul**을 둡니다. Choice는 확률의 합이 1이라 하나가 높으면 나머지는 묻히지만, Noul은 항목마다 따로 판단해서 해당하는 것을 모두 잡을 수 있습니다.
+- 선택지 순서도 답에 영향을 줄 수 있고, 먼저 나온 쪽으로 기우는 경향이 있습니다. ([Model jaggedness](https://docs.typesafe.ai/model-jaggedness))
 
-### Noul 작성법
-- 문서 지침: 높은 값이 "예"가 되도록, 한 Noul에 질문 하나, 예와 아니오의 경계를 분명하게. 부정형은 성능이 떨어집니다. ([Noul](https://docs.typesafe.ai/primitives/noul), [Model jaggedness](https://docs.typesafe.ai/model-jaggedness))
-- 평서문(`"The reviewer is satisfied."`)으로 쓰면 이 지침을 지키기 쉽습니다. 문서의 규칙이 아니라 추론이라, 질문형과 비교 실험이 필요합니다.
+**Score**
+- `score`는 단계별 확률의 기댓값으로 보입니다(추정). 그래서 3.4 같은 실수가 나옵니다.
+- 숫자를 비교할 때는 실수 그대로 쓰고, 단계 이름이 필요하면 `probabilities`에서 확률이 가장 높은 단계를 고릅니다.
+- 반올림해서 단계에 연결하면 안 됩니다. 확률이 0단계 48%, 4단계 48%로 갈리면 평균은 2라서, 거의 아무도 고르지 않은 중간 단계가 나옵니다.
 
-### Score 값 해석
-- `score`는 단계 번호(0부터)의 실수 값입니다. 단계별 확률의 기댓값으로 보입니다 (추정).
-- 숫자 비교에는 실수 그대로 쓰고, 단계 이름이 필요하면 `probabilities`에서 확률이 가장 높은 단계를 고릅니다. 반올림하면 확률이 양 끝으로 갈린 경우에 엉뚱한 중간 단계가 나옵니다.
+**Noul**
+- "이 state를 보면 이 말이 맞을까?"를 0~1로 받습니다. 0.5 근처면 글만으로는 판단하기 애매하다는 뜻입니다.
+- 참/거짓은 코드가 기준값으로 정합니다. 같은 입력도 실행할 때마다 값이 조금씩 달라질 수 있어서, 기준값이 그 근처에 있으면 결과가 흔들립니다.
 
-### 호출 구조
-- 한 호출에 질문 여러 개를 넣으면 같은 state에 **각각 독립적으로** 적용됩니다. 질문끼리 서로의 답을 모르고, 질문이 늘어도 호출은 한 번입니다.
-- **멀티턴은 없습니다.** 매 호출이 독립이라, 여러 단계가 필요하면 코드가 호출을 이어 붙입니다. 대화 자체를 판단하려면 대화 기록을 state에 통째로 넣습니다.
-- state에 dict를 넘기면 SDK가 JSON 객체 그대로 전송합니다. 키 이름이 의미를 전달하므로 `star_rating`처럼 알아볼 수 있게 짓습니다.
+### 질문 잘 쓰는 법
+- **값이 높을수록 "예"** 가 되게 쓰고, Noul 하나에는 질문을 하나만 담습니다. 부정형은 성능이 떨어집니다. ([Noul](https://docs.typesafe.ai/primitives/noul), [Model jaggedness](https://docs.typesafe.ai/model-jaggedness))
+- 평서문으로 쓰면 이 지침을 지키기 쉽습니다. 다만 문서에 있는 규칙은 아니고 추론이라, 질문형과 비교해 봐야 합니다.
+- 먼저 `instructions`만으로 돌려 보고, 경계가 애매하면 Noul에 `criteria`를 추가합니다. `false`에는 단순히 "해당하지 않음"이라고 쓰기보다 **헷갈리기 쉬운 경우**를 적습니다.
+- 질문은 영어로 씁니다. 커뮤니티 평가 한 건([jev-calibration-audit](https://github.com/jujumilk3/jev-calibration-audit/blob/main/FINDINGS.md), jev-1.13.0)에서는 질문 언어를 바꿔도 정확도가 같았고, 차이는 내용(state)의 언어에서 났습니다(영어 0.813, 한국어 0.748).
 
-### 질문 언어
-- 커뮤니티 평가 한 건([jev-calibration-audit](https://github.com/jujumilk3/jev-calibration-audit/blob/main/FINDINGS.md))에서는 질문을 영어로 쓰든 한국어로 쓰든 정확도가 같았습니다. 정확도를 가른 것은 내용(state)의 언어였습니다.
-- 그래서 질문은 영어로 쓰고 한국어 설명은 주석으로 달았습니다. 비교용 한국어 질문 세트(`_KO`)도 남겨 두었습니다.
+모델이 읽는 이름과 읽지 않는 이름도 구분해야 합니다.
 
-## 만든 것
+| 위치 | 모델이 읽나 | 이름 짓기 |
+|---|---|---|
+| 질문 ID | ❌ ([Primitives](https://docs.typesafe.ai/primitives)) | 코드에서 알아보기 쉽게. 판단 기준은 `instructions`에 모두 적기 |
+| Choice 선택지 이름 | ✅ ([Choice](https://docs.typesafe.ai/primitives/choice)) | `a`, `b` 대신 뜻이 드러나게 |
+| state의 key | ✅ JSON 그대로 전송 | 뜻이 드러나게. 질문에서 key 이름으로 특정 값을 가리킬 수 있음 |
 
-### 리뷰-별점 일치도 확인
-별점과 리뷰 내용이 어긋나는 리뷰를 찾고 이유를 분류합니다. 판단은 Jev가, 비교와 결정은 코드가 맡습니다.
+### 호출 나누기와 비용
+- 한 번에 보낸 질문들은 같은 state에 **각각 독립적으로** 적용되고, 서로의 답을 모릅니다. 그래서 답끼리 어긋날 수도 있습니다.
+- state가 같으면 한 호출에 모으고, 다르면 나눕니다. 판단이 끌려갈 수 있는 정보는 1차 호출에서 숨기고, 필요할 때 2차 호출에서 보여 줍니다.
+- 질문을 늘려도 state는 한 번만 읽습니다. 그래서 질문이 5배가 되어도 입력 토큰은 5배가 되지 않습니다. 짧은 글로 직접 재 보니 Noul 1개는 320토큰, 5개는 395토큰이었습니다. ([Models](https://docs.typesafe.ai/models))
+- 일부 입력에만 필요한 질문은 2차 호출로 미룹니다. 해당하는 입력이 적을수록 한 번에 다 묻는 것보다 저렴합니다.
+
+## 🧸 만들어본 미니 서비스
+
+### ⭐ 별점이랑 내용이 따로 노는 리뷰 찾아내기
+별점은 5점인데 내용은 불만인 리뷰처럼, 별점과 내용이 어긋나는 리뷰를 찾고 왜 어긋났는지까지 분류해봤습니다!
 
 <img src="docs/review_check_flow.png" alt="리뷰-별점 일치도 판단 흐름" width="520">
 
-- 1차 호출에서는 **별점을 숨깁니다.** 별점을 보여 주면 판단이 별점에 끌려갈 수 있기 때문입니다.
-- 2차 호출은 불일치일 때만 합니다. 이때는 별점과 글을 함께 보내 이유를 묻습니다.
-- 2차에서 `consistent`(사실은 일치)가 나오면 1차 판단 기준을 조정하라는 신호로 따로 표시합니다.
+**프로세스**
+1. 1차 Jev 호출: 별점을 숨기고 리뷰 글만 보내 글 기준 별점(Score)과 긍정 평가 확률(Noul)을 받습니다. 별점을 보여 주면 판단이 별점에 끌려갈 수 있기 때문입니다.
+2. 코드로 비교: 별점 차이가 2 이상이거나, 별점이 4 이상인데 긍정 확률이 0.7 미만이면 불일치입니다.
+3. 2차 Jev 호출(불일치만): 별점과 글을 함께 보내 어긋난 이유(Choice)를 묻습니다. `consistent`가 나오면 "(사실상 일치) 1차 판단 기준 수정 필요"로 따로 표시합니다.
 
-실행 결과 (샘플 리뷰 8건, 직접 만든 예시, 2026-12-29):
+**결과** (샘플 리뷰 8건, 직접 만든 예시, 2026-12-29)
 
 | 리뷰 | 별점 → 글 기준 | 판단 |
 |---|---|---|
@@ -55,41 +77,38 @@
 | R7 영어 4점 리뷰 | 4 → 3.84 | 일치 |
 | R8 적립금 받으려고 쓴 리뷰 | 5 → 2.75 | 불일치 · 보상성 별점 |
 
-이 실행 뒤에 `is_satisfied` 지시문을 "장소에 만족한다"에서 "리뷰 대상을 전반적으로 긍정적으로 평가한다"로 바꿨습니다.
+8건 모두 의도한 대로 판단했습니다! 비꼬는 리뷰(R6)도 글 점수 1.04로 잡아냈습니다 :) 이 실행 뒤에 `is_satisfied` 지시문을 "리뷰 대상을 전반적으로 긍정적으로 평가한다"로 바꿨고, R9~R12(번역기 회피용 한글 리뷰 등)를 추가했습니다.
 
-## 남은 실험
-- [ ] 별점을 state에 넣을 때와 뺄 때 결과 비교
-- [ ] Noul 평서문과 질문형 비교, 영어와 한국어 질문 비교 (답, confidence, `input_tokens`)
-- [ ] confidence가 낮은 판단을 "확인 필요"로 처리
+### 🍎 "ㅅr과티비" 같은 광고 댓글 잡아내기
+"ㅅr과티비 검색"처럼 글자를 바꿔 쓴 광고, 맞구독, 부업 홍보 댓글을 잡아내고, 어떤 광고인지까지 분류해봤습니다! 댓글은 직접 만든 예시(CSV)를 사용합니다.
 
-## 구조
-```
-01_jev-model/
-├── app/
-│   ├── main.py                    진입점: 서비스 선택 → 읽기 → 판단 → 출력·저장
-│   ├── config.py                  설정값 (모델, 경로, 판단 기준값)
-│   ├── schemas.py                 입출력 형태 (Pydantic)
-│   ├── utils.py                   사사오입 반올림
-│   ├── questions/                 Jev에게 보낼 질문 (서비스별 설문지)
-│   │   └── review.py
-│   ├── services/                  판단 로직
-│   │   └── review_checker.py      check_review()
-│   └── repositories/              데이터 읽기·쓰기
-│       └── review_repository.py
-├── tests/                         pytest (API 키 없이 동작)
-├── data/                          샘플 리뷰
-├── docs/                          흐름도
-└── output/                        실행 결과 (git 제외)
-```
+**프로세스**
+1. 1차 Jev 호출: 댓글 원문을 그대로 보내 광고일 확률(Noul 1개)을 받습니다. 변형 글자를 따로 정리하지 않습니다.
+2. 코드로 비교: 확률이 0.6 이상이면 광고입니다.
+3. 2차 Jev 호출(광고만): 유형 5개를 각각 Noul로 묻고, 0.5 이상인 유형을 모두 담습니다. 부업 홍보이면서 카톡 연락 유도인 댓글처럼 유형이 겹칠 수 있기 때문입니다. 해당하는 유형이 없으면 "기타 광고"입니다.
 
-## 실행
-API 키는 `.env`에 넣습니다 (`.env.example` 참고, git 제외).
+**결과** (직접 만든 예시 60건, 2026-12-29): 55건 정답 (광고 29/33, 일반 26/27)
+
+| 댓글 | 광고 확률 | 판단 |
+|---|---|---|
+| `카 톡 상 담 환 영 ! 소 액 투 자 로 월 수 익 5 0 0` | 0.91 | 광고 · 부업·투자 홍보, 메신저 연락 유도 |
+| `무.료.웹.툰 전.편 공.개 '몽땅툰' 검.색` | 0.89 | 광고 · 불법·성인 사이트 유도 |
+| `ㅋr톡 오픈채팅 광고 좀 그만 달아라 ㅈㅔ발` | 0.05 | 일반 |
+| `와 진 짜 미 쳤 다 이 게 무 료 라 니` | 0.04 | 일반 |
+| `선구독 완료했습니다^^ 맞구 환영이에요 서로 품앗이해요` | 0.16 | 일반 ❌ (실제는 광고) |
+| `뭃료롧 듧랇맗 봃늟 곳 찿았엏욯 몽땅팂 검샋` | 0.20 | 일반 ❌ (실제는 광고) |
+| `비슷한 내용 더 보고 싶으면 도서관에서 '처음 읽는 우주' 빌려보세요 재밌어요` | 0.88 | 광고 ❌ (실제는 일반) |
+
+전처리 없이도 변형된 글자를 꽤 잘 읽었고, 글자가 이상하다는 이유만으로 광고로 몰지도 않았습니다 :) 대신 줄임말로 쓴 맞구독, 받침을 덧붙인 글, 순수한 추천 댓글에서 틀렸습니다. 광고인 것은 맞혀도 유형은 엉뚱하게 붙는 경우가 있었습니다.
+
+---
+
+**실행**: API 키는 `.env`에 넣습니다 (`.env.example` 참고, git 제외).
 ```powershell
 cd 01_jev-model
-uv run --env-file .env python -m app.main reviews    # 리뷰-별점 일치도
+uv run --env-file .env python -m app.main reviews                               # 별점이랑 내용이 따로 노는 리뷰 찾기
+uv run --env-file .env python -m app.main comments                              # 광고 댓글 잡아내기 (샘플 CSV)
 uv run pytest
 ```
 
-## 참고 문서
-- [Quick start](https://docs.typesafe.ai/introduction/quickstart) · [Primitives](https://docs.typesafe.ai/primitives) · [Confidence](https://docs.typesafe.ai/confidence) · [Patterns](https://docs.typesafe.ai/patterns) · [Model jaggedness](https://docs.typesafe.ai/model-jaggedness)
-- API 키: [console.typesafe.ai/keys](https://console.typesafe.ai/keys) · [Playground](https://console.typesafe.ai/playground)
+**참고 문서**: [Quick start](https://docs.typesafe.ai/introduction/quickstart) · [Primitives](https://docs.typesafe.ai/primitives) · [Confidence](https://docs.typesafe.ai/confidence) · [Patterns](https://docs.typesafe.ai/patterns) · [Model jaggedness](https://docs.typesafe.ai/model-jaggedness)

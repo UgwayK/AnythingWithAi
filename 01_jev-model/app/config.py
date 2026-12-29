@@ -13,3 +13,9 @@ REVIEW_OUTPUT_PATH = BASE_DIR / "output" / "review_results.csv"
 MISMATCH_GAP = 2.0           # |실제 별점 - 글 기준 별점|이 이 값 이상이면 불일치
 SATISFIED_THRESHOLD = 0.7    # is_satisfied가 이 값 이상이면 '만족'으로 봄
 HIGH_STAR_THRESHOLD = 4      # 실제 별점이 이 값 이상이면 '높은 별점'으로 봄 (조건 B)
+
+# ── 서비스 2: 댓글 광고 판별 ─────────────────────────────────────
+COMMENT_INPUT_PATH = BASE_DIR / "data" / "comments_test.csv"  # 기존 샘플 16건은 data/comments.csv
+COMMENT_OUTPUT_PATH = BASE_DIR / "output" / "comment_results.csv"
+AD_THRESHOLD = 0.6          # is_ad_comment가 이 값 이상이면 광고로 봄
+AD_TYPE_THRESHOLD = 0.5      # 유형별 Noul이 이 값 이상이면 해당 유형으로 봄
