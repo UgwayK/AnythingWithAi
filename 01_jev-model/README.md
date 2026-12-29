@@ -52,6 +52,22 @@
 - 질문을 늘려도 state는 한 번만 읽습니다. 그래서 질문이 5배가 되어도 입력 토큰은 5배가 되지 않습니다. 짧은 글로 직접 재 보니 Noul 1개는 320토큰, 5개는 395토큰이었습니다. ([Models](https://docs.typesafe.ai/models))
 - 일부 입력에만 필요한 질문은 2차 호출로 미룹니다. 해당하는 입력이 적을수록 한 번에 다 묻는 것보다 저렴합니다.
 
+### 이미지도 판단할 수 있나
+- 네, state에 글 대신 이미지를 넣고 똑같이 질문하면 됩니다. 이미지를 설명하는 글을 써 주는 것은 아니고, 역시 **값과 확률**로만 답합니다. 음성과 영상은 아직 지원하지 않습니다. ([Images](https://docs.typesafe.ai/images), [Models](https://docs.typesafe.ai/models))
+- 아직 **시험 단계 기능**이라 요청마다 전용 헤더를 넣어야 하고, 빠뜨리면 400 오류가 납니다.
+
+```python
+result = client.system_one(
+    state={"door": Image(Path("door-camera.jpg"))},
+    questions={"person_present": Noul(instructions="Is there a person in `door`?")},
+    extra_headers={"TypeSafe-Danger-Zone-Images": "true"},
+)
+```
+
+- PNG와 JPEG만 되고, 가로·세로는 각각 280~1568px, 파일은 16MB 이하여야 합니다. 크기가 맞지 않으면 줄여 주지 않고 오류가 나므로, 휴대폰 사진은 미리 줄여야 합니다.
+- 요금은 글과 같은 입력 토큰 단가입니다. 이미지 한 장이 몇 토큰인지는 아직 문서에 없습니다.
+- 문서로만 확인했고 직접 돌려보지는 않았습니다. 이미지 속 글자를 얼마나 잘 읽는지도 시험해 봐야 합니다. (2026-12-29 기준)
+
 ## 🧸 토이프로젝트
 
 ### ⭐ 별점이랑 내용이 따로 노는 리뷰 찾아내기
