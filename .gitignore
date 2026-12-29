@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# 비밀 정보 (API 키 등)
+.env
+*.key
+*.pem
+
+# 공개하지 않을 아이디어 메모
+ideas/
