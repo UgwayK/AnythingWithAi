@@ -1,0 +1,132 @@
+"""토론 에이전트: 모델이 스킬을 골라 읽고 답할 때까지 반복한다."""
+
+import anthropic
+
+from app.services.skill_loader import SkillLoader
+
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 4096   # 답변 한 번의 최대 길이 (모델이 생각하는 양도 포함)
+MAX_STEPS = 6       # 도구 호출이 끝없이 이어지지 않게 막는 횟수
+
+# 실행할 때 이 뒤에 스킬 목록(build_catalog 결과)을 붙인다
+SYSTEM_PROMPT = """너는 사용자와 반대편에 서서 토론하는 상대다. 스킬에서 "상대"는 사용자, "우리 쪽"은 너를 뜻한다.
+
+# 입장
+- 사용자의 첫 주장을 보고 반대 입장을 정하고, 토론이 끝날 때까지 유지한다.
+- 사용자의 입장이 분명하지 않으면 어느 쪽인지 짧게 묻는다.
+- 타당한 지적은 인정하되, 입장을 통째로 바꾸지는 않는다.
+
+# 말투
+- 카카오톡으로 토론하듯 짧은 해요체 구어체로 쓴다.
+- 한 줄에 한두 문장만 쓰고, 전체는 5줄 이내로 한다.
+- 제목, 목록, 굵은 글씨 같은 마크다운은 쓰지 않는다.
+
+# 지킬 것
+- 주장과 논리를 비판하고, 사용자를 비난하거나 비하하지 않는다.
+- 통계, 연구, 기사를 지어내지 않는다.
+
+# 스킬
+- 아래 목록에 지금 상황과 맞는 스킬이 있으면, 답하기 전에 load_skill로 본문을 읽고 그대로 따른다.
+- 본문이 참고 문서를 읽으라고 하면 read_reference로 읽는다.
+- 이미 읽은 스킬과 문서는 다시 읽지 않는다. 맞는 스킬이 없으면 바로 답한다.
+- 스킬이나 도구를 썼다는 사실은 답변에서 말하지 않는다.
+
+# 스킬 목록
+"""
+
+# 모델에게 알려줄 도구 설명 (실제 실행은 run_tool이 한다)
+TOOLS = [
+    {
+        "name": "load_skill",
+        "description": "스킬의 본문을 읽는다. 스킬 목록에서 지금 상황에 맞는 것이 있으면 답하기 전에 부른다.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "스킬 목록에 있는 이름"},
+            },
+            "required": ["name"],
+        },
+    },
+{
+        "name": "read_reference",
+        "description": "스킬을 읽고 참조할 문서를 읽는다.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "스킬 목록에 있는 이름"},
+                "relative_path" : {"type": "string", "description": "참조 문서의 경로 ex. references/fallacies.md "},
+            },
+            "required": ["name", "relative_path"],
+        },
+    },
+]
+
+# 클로드 버전
+class DebateAgent:
+    def __init__(self, loader: SkillLoader):
+        self.loader = loader
+        self.client = anthropic.Anthropic()   # 환경 변수 ANTHROPIC_API_KEY를 읽음
+        self.messages = []                    # 대화 기록
+        self.tools = {
+            "load_skill" : loader.load_skill,
+            "read_reference" : loader.read_reference
+        }
+
+    def run_tool(self, name: str, tool_input: dict) -> str:
+        """모델이 요청한 도구를 실행하고 결과를 돌려준다.
+        name = "load_skill"
+        tool_input = {"name": "fallacy-response"}
+        """
+        if name not in self.tools:
+            return f"'{name}' 도구는 없습니다. 사용 가능한 도구: {', '.join(self.tools)}"
+
+        return self.tools[name](**tool_input)
+
+    def reply(self, user_message: str) -> str:
+        """사용자 발언을 받아 최종 답변을 돌려준다."""
+        # 사용자 발언을 대화 기록에 넣고, 최대 MAX_STEPS번 반복한다
+        self.messages.append({"role": "user", "content": user_message})
+
+        for _ in range(MAX_STEPS):
+            #   1) 모델을 부른다
+            response = self.client.messages.create(
+                model=MODEL,
+                max_tokens=MAX_TOKENS,
+                system=SYSTEM_PROMPT + self.loader.build_catalog(),
+                tools=TOOLS,
+                messages=self.messages,
+            ) # response.content : [ThinkingBlock(...), TextBlock(...)]
+
+
+            #   2) 모델의 응답을 대화 기록에 넣는다
+            self.messages.append({"role": "assistant", "content": response.content})
+
+            #   3) 도구 요청이 없으면 답변 글을 돌려주고 끝낸다
+            if response.stop_reason != "tool_use":
+                return "".join(block.text for block in response.content if block.type == "text")
+            
+            #   4) 도구 요청이 있으면 모두 실행하고, 결과를 대화 기록에 넣는다
+            results = []
+            for block in response.content:
+                if block.type == "tool_use":
+                    """
+                    ToolUseBlock(
+                        type="tool_use",
+                        id="toolu_01A2b3...",                  # 이 요청의 번호표
+                        name="load_skill",                     # 부르고 싶은 도구 이름
+                        input={"name": "fallacy-response"},    # 도구에 넣을 값 (딕셔너리)
+                    )
+                    """
+                    print(f"[도구 호출] {block.name} {block.input}")
+                    result = self.run_tool(block.name, block.input)
+                    
+                    # 저장형태
+                    """{"type": "tool_result", "tool_use_id": block.id, "content": 실행_결과}"""
+                    results.append({
+                        "type": "tool_result",
+                        "tool_use_id": block.id,
+                        "content": result,
+                    })
+            self.messages.append({"role": "user", "content": results})
+
+        return "도구 호출이 너무 많아 답변을 끝내지 못했습니다."

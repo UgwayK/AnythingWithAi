@@ -14,9 +14,9 @@ class Skill:
     path: Path  # 스킬 폴더
 
 
+# 스킬 데이터 불러오기 위한 유틸함수
 def parse_skill(path: Path) -> Skill:
     """SKILL.md 하나를 읽어 Skill로 만든다."""
-    # TODO 1. '---' 사이의 name, description과 그 아래 본문을 나눈다
     text = path.read_text(encoding="utf-8")
     parts = text.split("---", 2)
 
@@ -33,8 +33,6 @@ def parse_skill(path: Path) -> Skill:
         body=body,
         path=path                      
     )
-
-
 def scan_skills(skills_dir: Path) -> dict[str, Skill]:
     """스킬 폴더를 모두 읽어 {이름: Skill}로 돌려준다."""
     skills = {}
@@ -49,24 +47,46 @@ def scan_skills(skills_dir: Path) -> dict[str, Skill]:
     return skills
 
 
-def build_catalog(skills: dict[str, Skill]) -> str:
-    """시스템 프롬프트에 넣을 스킬 목록을 만든다.
-    - fallacy-response: 토론 상대의 근거에서 결론이 ...
-    - evidence-check: ... 
-    """
-    lines = []
-    for skill in skills.values():
-        lines.append(f"- {skill.name}: {skill.description}")
 
-    return '\n'.join(lines)
+class SkillLoader:
+    def __init__(self, skills_dir: Path):
+        self.skills = scan_skills(skills_dir)   # 만들 때 한 번만 읽어 둠
 
-def load_skill(skills: dict[str, Skill], name: str) -> str:
-    """모델이 고른 스킬의 본문을 돌려준다."""
-    # TODO 4. 없는 이름이 들어오면 어떻게 할지 정한다
-    raise NotImplementedError
+    def build_catalog(self) -> str:
+        lines = []
+        for skill in self.skills.values():
+            lines.append(f"- {skill.name}: {skill.description}")
+    
+        return '\n'.join(lines)
 
+    def load_skill(self, name: str) -> str:
+        """모델이 고른 스킬의 본문을 돌려준다."""
+        # name에 해당하는 skill의 본문을 반환
+        if name not in self.skills:
+            return f"'{name}' 스킬은 없습니다. 사용 가능한 스킬: {', '.join(self.skills)}"
 
-def read_reference(skills: dict[str, Skill], name: str, relative_path: str) -> str:
-    """스킬 폴더 안의 참고 문서를 읽어 돌려준다."""
-    # TODO 5. 스킬 폴더 밖의 파일은 읽지 못하게 막는다
-    raise NotImplementedError
+        skill = self.skills[name]
+        return skill.body.strip()
+
+    def read_reference(self, name: str, relative_path: str) -> str:
+        """스킬 폴더 안의 참고 문서를 읽어 돌려준다."""
+        if name not in self.skills:
+            return f"'{name}' 스킬은 없습니다. 사용 가능한 스킬: {', '.join(self.skills)}"
+
+        # 2. 실제 경로 구하기
+        skill_dir = self.skills[name].path.resolve()
+        file_path = (skill_dir / relative_path).resolve()
+
+        # 3. file_path가 skill_dir 밖이면 안내 문장
+        if not file_path.is_relative_to(skill_dir):
+            return f"'{relative_path}'는 스킬 폴더 밖이라 읽을 수 없습니다. 스킬 폴더 안의 경로만 사용하세요."
+
+        # 4. 파일이 없으면 안내 문장
+        if not file_path.is_file():
+            return f"'{relative_path}' 파일이 없습니다. SKILL.md에 적힌 경로를 확인하세요."
+
+        # 5.파일 내용 돌려주기
+        reference = file_path.read_text(encoding="utf-8")
+
+        return reference
+

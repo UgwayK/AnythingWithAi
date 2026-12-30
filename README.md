@@ -17,3 +17,4 @@ Jev, 에이전트 스킬, MCP, LLM 위키를 공부하면서 만들어본 것들
 
 ### 📎 같이 알게 된 것들
 - [Python 프로젝트 구성](docs/python-project.md)
+- [LLM API 규격](docs/llm-api-format.md)

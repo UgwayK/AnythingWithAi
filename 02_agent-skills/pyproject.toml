@@ -3,5 +3,7 @@ name = "02-agent-skills"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "anthropic>=2.25.0",
+    "openai>=3.76.1",
     "pyyaml>=6.0",
 ]

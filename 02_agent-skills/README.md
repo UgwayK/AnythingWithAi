@@ -212,22 +212,35 @@ MCP도 공개 규격이지만, MCP는 프로그램끼리 **통신하는 방식**
 - [x] `parse_skill`: `SKILL.md`를 설정과 본문으로 나누기
 - [x] `scan_skills`: 스킬을 모두 읽고, 형식이 잘못된 것은 건너뛰기
 - [x] `build_catalog`: 이름과 설명만 모아 목록 만들기
-- [ ] `load_skill`: 고른 스킬의 본문 돌려주기 (없는 이름일 때 처리 포함)
-- [ ] `read_reference`: 참고 문서 읽기 (스킬 폴더 밖은 막기)
+- [x] `load_skill`: 고른 스킬의 본문 돌려주기 (없는 이름이면 쓸 수 있는 스킬 안내)
+- [x] `read_reference`: 참고 문서 읽기 (스킬 폴더 밖은 막기)
+- [x] LLM 연결과 도구 호출 반복문: [Claude](app/services/debate_agent.py) (Haiku 5.5)
+- [x] 비교용 [OpenAI 버전](app/services/debate_agent_openai.py) (Chat Completions, 실제 API로는 실행 전)
 - [ ] `evidence-check` 작성
-- [ ] LLM 연결과 도구 호출 반복문
+- [ ] 다른 발언으로 더 시험하고 스킬 다듬기
 - [ ] 스킬 고르는 방법 비교 (Jev / 툴콜링)
 
-**중간 확인** (직접 만든 발언 8개, 클로드 코드 서브에이전트로 1번 실행, 2026-12-30)
+**첫 실행** (Claude Haiku 5.5, 2026-12-30)
+
+"제 주변 친구 셋이 재택하고 다 게을러졌어요. 재택은 생산성 떨어뜨려요"라고 보냈더니, 모델이 목록의 설명만 보고 스스로 스킬을 골랐습니다! 본문을 읽고, 본문이 가리키는 참고 문서까지 찾아 읽은 뒤 답했습니다.
+
+```
+[도구 호출] load_skill {'name': 'fallacy-response'}
+[도구 호출] read_reference {'name': 'fallacy-response', 'relative_path': 'references/fallacies.md'}
+```
+
+말투와 길이는 스킬대로였지만, 오류 이름을 말하지 않았고 마무리도 단정하지 않아 더 다듬어야 합니다. 스킬의 예시와 같은 문장이라 다른 발언으로도 시험해야 합니다.
+
+**스킬 유무 비교** (직접 만든 발언 8개, 클로드 코드 서브에이전트로 1번 실행, 2026-12-30)
 
 논리 오류가 있는 발언 4개와, 비슷해 보이지만 오류가 아닌 발언 4개로 `fallacy-response`가 있을 때와 없을 때를 비교했습니다. 오류를 가려내는 것은 둘 다 8개 모두 맞혔고, 달라진 것은 태도였습니다. 스킬이 없으면 타협안이나 질문으로 자주 끝났고, 있으면 오류가 있는 발언에 자기 주장을 단정하며 맞섰습니다. 스킬이 **지식보다 행동을 정해 준 셈**입니다 :) 이 실행 뒤에 상대 말을 되풀이하지 않도록 스킬을 고쳤고, 다시 확인하지는 않았습니다.
 
 ---
 
-**실행**
+**실행**: API 키는 `.env`에 넣습니다 (`.env.example` 참고, git 제외). 실제 API를 부르므로 요금이 듭니다.
 ```powershell
 cd 02_agent-skills
-uv run python -m app.main   # 스킬 목록 출력 (LLM 호출 없음)
+uv run --env-file .env python -m app.main
 ```
 
 **참고 문서**: [Agent Skills](https://agentskills.io/home) · [Specification](https://agentskills.io/specification) · [Optimizing descriptions](https://agentskills.io/skill-creation/optimizing-descriptions)
