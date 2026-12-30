@@ -5,5 +5,15 @@
 ## ✅ 개념 확인
 공부하면서 기록합니다.
 
+### OKF (Open Knowledge Format)
+LLM 위키가 지식을 쌓는 **방식**이라면, OKF는 그 지식을 어떤 **형식**의 파일로 남길지 정한 공개 규격입니다. 구글 클라우드에서 시작했고, 마크다운 파일과 맨 위 YAML 설정으로 이루어집니다. ([규격 문서](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 2026년 12월 기준 v0.3)
+
+공부할 것
+- [ ] 폴더와 파일은 어떤 구조인가 (`index.md`, `log.md`, 개념 문서)
+- [ ] 설정 항목에는 무엇이 있나 (필수는 `type` 하나뿐)
+- [ ] 출처, 신뢰도, 최신 여부는 어떻게 남기나 (`sources`, `verified`, `stale_after`)
+- [ ] `SKILL.md`와 무엇이 비슷하고 무엇이 다른가
+- [ ] 토이프로젝트의 위키를 OKF 형식으로 만들어보기
+
 ## 🧸 토이프로젝트
 공부하면서 기록합니다.
