@@ -1,7 +1,7 @@
 """토론 에이전트의 OpenAI 버전 (Chat Completions). debate_agent.py와 비교하기 위한 참고용.
 
 스킬, 로더, 시스템 프롬프트는 그대로 쓰고, 모델과 주고받는 형식만 다르다.
-실제 API로는 아직 실행해보지 않았다. 환경 변수 OPENAI_API_KEY가 필요하다.
+형식 비교용이라 실제 API로는 실행해보지 않았다. 환경 변수 OPENAI_API_KEY가 필요하다.
 """
 
 import json
