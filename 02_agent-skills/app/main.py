@@ -9,8 +9,8 @@ SKILLS_DIR = Path(__file__).resolve().parent / "skills"
 
 def main() -> None:
     agent = DebateAgent(SkillLoader(SKILLS_DIR))
-    print(agent.reply("제 주변 친구 셋이 재택하고 다 게을러졌어요. 재택은 생산성 떨어뜨려요"))
-    
+    print(agent.reply("민초는 치약이지 그걸 돈 주고 사먹는 애들은 혀가 고장난 거임ㅋㅋ"))
+    print(agent.reply("그래 니는 평생 민트나 먹어라"))
 
 if __name__ == "__main__":
     main()

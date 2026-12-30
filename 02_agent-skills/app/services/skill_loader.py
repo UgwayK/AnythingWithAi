@@ -46,8 +46,6 @@ def scan_skills(skills_dir: Path) -> dict[str, Skill]:
 
     return skills
 
-
-
 class SkillLoader:
     def __init__(self, skills_dir: Path):
         self.skills = scan_skills(skills_dir)   # 만들 때 한 번만 읽어 둠
