@@ -148,6 +148,14 @@ MCP 서버는 그대로 두고, 받아 온 도구를 **모델 API의 모양으�
 
 도구 요청을 읽고 결과를 돌려주는 모양도 회사마다 다릅니다. ([LLM API 규격](../docs/llm-api-format.md))
 
+실제로 [OpenAI 버전](agent/orchestrator_openai.py)을 만들어 보니 이렇게 나뉘었습니다.
+
+| 그대로 쓴 것 | 다시 쓴 것 |
+|---|---|
+| MCP 서버, `list_tools()`, `call_tool()` | 도구 설명의 모양 |
+| 도구를 스킬과 MCP로 나눠 보내는 `run_tool` | 모델을 부르고 도구 요청을 읽는 반복문 |
+| 스킬, 밈, 프롬프트 | 실패를 알리는 방법 (OpenAI는 `is_error` 자리가 없어 글로 적음) |
+
 ### 스킬과 함께 쓰면 어디에 두나
 **무엇을 알려 줄지는 MCP 서버, 어떻게 말할지는 에이전트의 스킬**에 둡니다. 운세 에이전트라면 이렇게 나뉩니다.
 
@@ -354,7 +362,7 @@ def read_sheet(sheet_id: str, cell_range: str) -> str:
 - [x] 운세 MCP 서버
 - [x] 서버에 연결하는 오케스트레이터
 - [x] 말투 스킬 3개 (친절하게, 밈 섞어서, 싸가지 없이)
-- [ ] (남은 할 일) OpenAI 버전을 별도 파일로 만들어 비교하기
+- [x] 비교용 OpenAI 버전 (진짜 OpenAI 모델로는 아직 실행해 보지 않음)
 
 > [!WARNING]
 > **이 코드를 공격 용도로 절대 사용하지 마세요.**
@@ -395,6 +403,7 @@ uv run python server.py              # 서버 실행 (http://localhost:8000/mcp)
 |---|---|
 | [agent/main.py](agent/main.py) | 켜져 있는 MCP 서버에 연결하고, 터미널에서 대화를 주고받음 |
 | [agent/orchestrator.py](agent/orchestrator.py) | 모델이 고른 도구를 알맞은 곳에 맡기며 답할 때까지 반복 |
+| [agent/orchestrator_openai.py](agent/orchestrator_openai.py) | OpenAI 버전. 모델과 대화하는 부분만 다시 쓰고 나머지는 물려받음 |
 | [agent/skill_loader.py](agent/skill_loader.py) | 02번에서 만든 스킬 로더를 그대로 가져옴 |
 
 도구는 두 종류이지만 모델에게는 한 목록으로 보입니다. 어디서 실행할지는 오케스트레이터가 이름을 보고 나눕니다.
@@ -418,7 +427,8 @@ cp .env.example .env   # 복사한 뒤 API 키 넣기
 uv run python server.py
 
 # 터미널 2: 에이전트
-uv run --env-file .env python -m agent.main
+uv run --env-file .env python -m agent.main          # Claude
+uv run --env-file .env python -m agent.main openai   # OpenAI
 ```
 
 처음에는 에이전트가 서버를 직접 켜는 stdio로 만들었다가, 서버를 따로 띄우고 주소로 요청하는 HTTP로 바꿨습니다. 바뀐 것은 `server.py`의 켜는 부분과 `main.py`의 연결하는 부분뿐이고, **도구와 오케스트레이터는 그대로**입니다.
